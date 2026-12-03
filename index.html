@@ -129,7 +129,7 @@ html{scroll-padding-top:72px}
       <!-- the app, alive: cropped so it never takes over -->
       <div class="heroArt" style="flex: 1 1 380px; position: relative; height: 640px; -webkit-mask-image: linear-gradient(#000 72%, transparent 100%); mask-image: linear-gradient(#000 72%, transparent 100%)">
         <div class="riseBig" style="position: absolute; left: 50%; top: 36px; margin-left: -150px; width: 300px; box-sizing: border-box; padding: 10px; border-radius: 56px; background: linear-gradient(160deg, #3A3A40, #111114 40%, #26262B); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12), 0 50px 120px rgba(65,85,230,0.45), 0 30px 60px rgba(0,0,0,0.6); transform: rotate(-4deg)">
-          <video src="assets/clips/hero.mp4" poster="assets/clips/hero.jpg" autoplay muted loop playsinline aria-label="Stamp on iPhone: Upcoming with a dozen documents; the Destination Thailand Visa opens, 7 days left, next step: extend at immigration" style="display: block; width: 100%; height: auto; border-radius: 46px; background: #000"></video>
+          <video src="assets/clips/hero.mp4" poster="assets/clips/hero.jpg" autoplay muted loop playsinline aria-label="Stamp on iPhone: Upcoming; the Destination Thailand Visa opens with 7 days left and the next step, extend at immigration" style="display: block; width: 100%; height: auto; border-radius: 46px; background: #000"></video>
         </div>
         <!-- reminder, floating in -->
         <div aria-hidden="true" class="pop heroNote" style="position: absolute; left: 0; top: 150px; animation-delay: 1.4s">
@@ -256,7 +256,7 @@ html{scroll-padding-top:72px}
             <div style="width: 170px; padding: 14px 16px; border-radius: 22px; background: rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 4px">
               <span style="font-size: 12px; font-weight: 600; color: #C7C7CC">THAILAND DTV</span>
               <span style="font-size: 17px; font-weight: 600">Extend at immigration</span>
-              <span style="font-size: 13px; color: #A1A1A6">Leave by Thu, Dec 10</span>
+              <span style="font-size: 13px; color: #A1A1A6">Leave by Fri, Dec 11</span>
             </div>
           </div>
         </article>
@@ -268,7 +268,7 @@ html{scroll-padding-top:72px}
             <p style="margin: 0; font-size: 17px; line-height: 1.5; color: #A1A1A6">From the day you entered. Back from a visa run? Log the new entry in one tap.</p>
           </div>
           <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 10px">
-            <div style="display: flex; justify-content: space-between; font-size: 14px; color: #A1A1A6"><span>Entered Jun 13</span><span style="color: #F5F5F7; font-weight: 600">Day 174 of 180</span></div>
+            <div style="display: flex; justify-content: space-between; font-size: 14px; color: #A1A1A6"><span>Entered Jun 14</span><span style="color: #F5F5F7; font-weight: 600">Day 174 of 180</span></div>
             <div style="height: 10px; border-radius: 5px; background: rgba(255,255,255,0.1); overflow: hidden"><div class="fill" style="height: 10px; border-radius: 5px; background: linear-gradient(90deg, #FFD60A, #FF9F0A)"></div></div>
           </div>
         </article>
@@ -367,6 +367,7 @@ html{scroll-padding-top:72px}
   function show(i) {
     active = i;
     clips.forEach((v, k) => { v.style.opacity = k === i ? 1 : 0; });
+    syncPlayback();
     steps.forEach((li, k) => {
       const b = li.querySelector('.step');
       b.style.opacity = k === i ? 1 : 0.28;
@@ -388,12 +389,28 @@ html{scroll-padding-top:72px}
   steps.forEach((li, k) => li.querySelector('.step').addEventListener('click', () => {
     show(k); li.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }));
-  // Play only the clips you can see; the hidden layout's clips stay paused.
-  const seen = new IntersectionObserver((entries) => entries.forEach((e) => {
-    const v = e.target;
-    if (e.isIntersecting && v.offsetParent) { const p = v.play(); if (p) p.catch(() => {}); } else v.pause();
-  }), { rootMargin: '200px' });
-  document.querySelectorAll('video').forEach((v) => { v.muted = true; seen.observe(v); });
+  // Decode one or two videos at a time: only clips on screen play, and of the
+  // pinned phone's stacked clips only the active one. The active clip restarts
+  // from its first frame so each step plays from the beginning.
+  const visible = new Set();
+  function wanted(v) {
+    if (!visible.has(v) || !v.offsetParent) return false;
+    const k = clips.indexOf(v);
+    return k === -1 || k === active;
+  }
+  function syncPlayback() {
+    document.querySelectorAll('video').forEach((v) => {
+      if (wanted(v)) {
+        if (v.paused) { if (clips.includes(v)) v.currentTime = 0; const p = v.play(); if (p) p.catch(() => {}); }
+      } else if (!v.paused) v.pause();
+    });
+  }
+  const seen = new IntersectionObserver((entries) => {
+    entries.forEach((e) => { if (e.isIntersecting) visible.add(e.target); else visible.delete(e.target); });
+    syncPlayback();
+  }, { rootMargin: '100px' });
+  document.querySelectorAll('video').forEach((v) => { v.muted = true; if (clips.includes(v) && v.offsetParent) v.preload = 'auto'; seen.observe(v); });
+  addEventListener('resize', syncPlayback);
   addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 })();
